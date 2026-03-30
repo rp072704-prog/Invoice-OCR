@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from typing import Iterable
 
-from app.models import InvoiceData, LineItem
+from app.models import InvoiceData, LineItem, OCRResult, VisualBlock
 
 DATE_FORMATS = (
     "%Y-%m-%d",
@@ -40,19 +40,22 @@ CURRENCY_PATTERN = re.compile(r"(USD|INR|EUR|GBP|\$)")
 
 
 class InvoiceParser:
-    def parse(self, raw_text: str) -> InvoiceData:
+    def parse(self, result: OCRResult) -> InvoiceData:
+        raw_text = result.text
         lines = [line.strip() for line in raw_text.splitlines()]
         compact_lines = [line for line in lines if line]
 
+        visual_lines = self._reconstruct_lines(result.blocks) if result.blocks else compact_lines
+
         invoice = InvoiceData()
-        invoice.vendor_name = self._extract_vendor_name(compact_lines)
+        invoice.vendor_name = self._extract_vendor_name(visual_lines or compact_lines)
         invoice.invoice_number = self._extract_first_match(INVOICE_NUMBER_PATTERNS, raw_text)
         invoice.purchase_order = self._extract_first_match(PURCHASE_ORDER_PATTERNS, raw_text)
         invoice.invoice_date = self._extract_named_date(INVOICE_DATE_PATTERN, raw_text)
         invoice.due_date = self._extract_named_date(DUE_DATE_PATTERN, raw_text)
         invoice.currency = self._extract_currency(raw_text)
         invoice.bill_to = self._extract_bill_to(lines)
-        invoice.line_items = self._extract_line_items(compact_lines)
+        invoice.line_items = self._extract_line_items_spatial(result.blocks) if result.blocks else self._extract_line_items(compact_lines)
 
         for field_name, pattern in AMOUNT_LABELS.items():
             amount = self._extract_amount(raw_text, pattern)
@@ -144,49 +147,98 @@ class InvoiceParser:
                 return block
         return []
 
-    def _extract_line_items(self, lines: list[str]) -> list[LineItem]:
+    def _reconstruct_lines(self, blocks: list[VisualBlock]) -> list[str]:
+        if not blocks:
+            return []
+        # Sort by y, then x
+        sorted_blocks = sorted(blocks, key=lambda b: (b.y, b.x))
+        lines: list[list[VisualBlock]] = []
+        if sorted_blocks:
+            current_line = [sorted_blocks[0]]
+            for i in range(1, len(sorted_blocks)):
+                prev = sorted_blocks[i - 1]
+                curr = sorted_blocks[i]
+                # If within 10px vertically, consider same line
+                if abs(curr.y - prev.y) < 10:
+                    current_line.append(curr)
+                else:
+                    lines.append(current_line)
+                    current_line = [curr]
+            lines.append(current_line)
+
+        return [" ".join(b.text for b in sorted(line, key=lambda b: b.x)) for line in lines]
+
+    def _extract_line_items_spatial(self, blocks: list[VisualBlock]) -> list[LineItem]:
+        # Group into visual lines
+        sorted_blocks = sorted(blocks, key=lambda b: (b.y, b.x))
+        rows: list[list[VisualBlock]] = []
+        if not sorted_blocks:
+            return []
+        
+        current_row = [sorted_blocks[0]]
+        for i in range(1, len(sorted_blocks)):
+            if abs(sorted_blocks[i].y - sorted_blocks[i-1].y) < 10:
+                current_row.append(sorted_blocks[i])
+            else:
+                rows.append(current_row)
+                current_row = [sorted_blocks[i]]
+        rows.append(current_row)
+
         items: list[LineItem] = []
-        for line in lines:
-            if re.search(r"(subtotal|total|tax|balance due|invoice date|due date)", line, re.IGNORECASE):
+        pending_description: list[str] = []
+
+        for row in rows:
+            line_text = " ".join(b.text for b in sorted(row, key=lambda b: b.x))
+            
+            # Skip totals/headers
+            if re.search(r"(subtotal|total|tax|balance due|invoice date|due date|page)", line_text, re.IGNORECASE):
                 continue
 
-            amount_match = re.search(r"(\$?\s?\d[\d,]*\.\d{2})\s*$", line)
-            if not amount_match:
-                continue
+            # Look for an amount at the end of the row
+            # Filter blocks that look like numbers/amounts
+            row_sorted = sorted(row, key=lambda b: b.x)
+            last_block = row_sorted[-1]
+            amount = self._to_amount(last_block.text)
 
-            prefix = line[: amount_match.start()].strip(" -\t")
-            if len(prefix.split()) < 2:
-                continue
+            if amount is not None and amount > 0:
+                # This is likely an anchor row
+                # Extract description from preceding blocks
+                desc_parts = [b.text for b in row_sorted[:-1]]
+                if pending_description:
+                    desc_parts = pending_description + desc_parts
+                    pending_description = []
+                
+                description = " ".join(desc_parts).strip()
+                
+                # Heuristic: if penultimate block is a number, call it unit price or quantity
+                quantity = None
+                unit_price = None
+                if len(row_sorted) >= 3:
+                    potential_qty = self._to_amount(row_sorted[-2].text)
+                    if potential_qty:
+                        quantity = potential_qty
+                        description = " ".join(p for p in desc_parts[:-1]).strip()
 
-            parts = re.split(r"\s{2,}|\t+", prefix)
-            description = parts[0].strip()
-            quantity = self._to_amount(parts[1]) if len(parts) > 1 else None
-            unit_price = self._to_amount(parts[2]) if len(parts) > 2 else None
-            amount = self._to_amount(amount_match.group(1))
-            items.append(
-                LineItem(
+                items.append(LineItem(
                     description=description,
                     quantity=quantity,
                     unit_price=unit_price,
-                    amount=amount,
-                )
-            )
+                    amount=amount
+                ))
+            else:
+                # Potential multi-line description continuation
+                # Only if the line is relatively short or looks descriptive
+                if len(line_text.split()) > 1:
+                    pending_description.append(line_text)
 
-        unique_items: list[LineItem] = []
-        seen: set[tuple[str, float | None]] = set()
-        for item in items:
-            marker = (item.description, item.amount)
-            if marker in seen:
-                continue
-            seen.add(marker)
-            unique_items.append(item)
-        return unique_items[:12]
+        return items[:20]
 
     def _to_amount(self, value: str | None) -> float | None:
         if value is None:
             return None
+        # Remove currency symbols and commas
         cleaned = re.sub(r"[^\d.\-]", "", value)
-        if not cleaned:
+        if not cleaned or cleaned == ".":
             return None
         try:
             return round(float(cleaned), 2)

@@ -28,7 +28,7 @@
             </div>
             <div class="stat-panel">
               <div class="stat-item">
-                <strong id="stat-count">{{ recent_records|length }}</strong>
+                <strong id="stat-count">0</strong>
                 <span>Records Stored</span>
               </div>
               <div class="stat-item">
@@ -36,8 +36,8 @@
                 <span>OCR Accuracy</span>
               </div>
               <div class="stat-item">
-                <strong>FASTAPI</strong>
-                <span>Backend Engine</span>
+                <strong>AWS S3</strong>
+                <span>Secure Storage</span>
               </div>
             </div>
           </div>
@@ -127,25 +127,31 @@
           </div>
         </div>
 
+        <div class="history-header">
+           <label class="checkbox-container">
+             <input type="checkbox" id="select-all-history" />
+             <span class="checkmark"></span>
+             <span>Select All</span>
+           </label>
+        </div>
+
         <div class="history-grid" id="history-grid">
-          {% if recent_records %}
-            {% for record in recent_records %}
-              <div class="history-item" data-record-id="{{ record.id }}">
-                <h4>{{ record.filename }}</h4>
-                <div class="meta">
-                  <span class="provider">{{ record.provider }}</span>
-                  <span class="date">{{ record.created_at.strftime("%b %d, %H:%M") }}</span>
-                </div>
-              </div>
-            {% endfor %}
-          {% else %}
-            <div class="history-empty">
-              <p>No records found. Start by uploading an invoice above.</p>
-            </div>
-          {% endif %}
+           <!-- Items injected via app.js -->
         </div>
       </section>
     </main>
+
+    <!-- Floating Bulk Actions -->
+    <div id="bulk-actions" class="bulk-actions card hidden">
+      <div class="bulk-info">
+        <span id="selected-count">0</span> items selected
+      </div>
+      <div class="bulk-buttons">
+        <button id="bulk-export-csv" class="primary-btn btn-sm">Export CSV Bundle</button>
+        <button id="bulk-export-json" class="primary-btn btn-sm btn-outline">Export JSON Bundle</button>
+        <button id="bulk-clear" class="tab" style="margin-left: 12px; border: none; font-size: 0.85rem;">Clear Selection</button>
+      </div>
+    </div>
 
     <script src="/static/app.js"></script>
   </body>

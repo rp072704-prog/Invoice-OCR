@@ -18,8 +18,10 @@ except ImportError:  # pragma: no cover
 
 try:
     import pytesseract
+    from pytesseract import Output
 except ImportError:  # pragma: no cover
     pytesseract = None
+    Output = None
 
 
 class TextExtractor:
@@ -67,6 +69,25 @@ class TextExtractor:
             )
 
         image = Image.open(io.BytesIO(content))
+        if Output is not None:
+            data = pytesseract.image_to_data(image, output_type=Output.DICT)
+            blocks = []
+            for i in range(len(data["text"])):
+                text_val = data["text"][i].strip()
+                if not text_val:
+                    continue
+                blocks.append(
+                    {
+                        "text": text_val,
+                        "x": data["left"][i],
+                        "y": data["top"][i],
+                        "width": data["width"][i],
+                        "height": data["height"][i],
+                    }
+                )
+            full_text = pytesseract.image_to_string(image)
+            return OCRResult(text=full_text, source="tesseract", blocks=blocks)
+
         text = pytesseract.image_to_string(image)
         if not text.strip():
             raise RuntimeError("OCR finished but no readable text was detected in the image.")

@@ -28,19 +28,56 @@ class InvoiceData(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class User(BaseModel):
+    id: str
+    email: str
+    full_name: str | None = None
+    is_admin: bool = False
+
+
+class UserCreate(BaseModel):
+    email: str
+    password: str
+    full_name: str | None = None
+
+
+class UserInDB(User):
+    hashed_password: str
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+
+class TokenData(BaseModel):
+    user_id: str | None = None
+
+
+class VisualBlock(BaseModel):
+    text: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+
 class OCRResult(BaseModel):
     text: str
     source: str
+    blocks: list[VisualBlock] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
 class InvoiceRecord(BaseModel):
     id: str
+    owner_id: str
     filename: str
     content_type: str
     created_at: datetime
     provider: str
     stored_name: str
+    document_url: str | None = None
     invoice: InvoiceData
     raw_text: str
     warnings: list[str] = Field(default_factory=list)

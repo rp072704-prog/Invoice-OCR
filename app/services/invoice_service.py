@@ -25,13 +25,14 @@ class InvoiceService:
         self.extractor = extractor
         self.parser = parser
 
-    async def process_upload(self, upload: UploadFile) -> InvoiceRecord:
+    async def process_upload(self, upload: UploadFile, owner_id: str) -> InvoiceRecord:
         saved_path, content = await self.storage.save_upload(upload)
         extracted = self.extractor.extract(saved_path, content, upload.content_type)
-        invoice = self.parser.parse(extracted.text)
+        invoice = self.parser.parse(extracted)
 
         record = InvoiceRecord(
             id=uuid.uuid4().hex,
+            owner_id=owner_id,
             filename=upload.filename or saved_path.name,
             content_type=upload.content_type or "application/octet-stream",
             created_at=datetime.now(timezone.utc),

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - {{ app_name }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <style>
+      .auth-shell {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+      }
+      .auth-card {
+        width: min(440px, calc(100% - 32px));
+        padding: 48px;
+        text-align: center;
+      }
+      .auth-form {
+        display: grid;
+        gap: 20px;
+        margin-top: 32px;
+        text-align: left;
+      }
+      .auth-tabs {
+        display: flex;
+        gap: 24px;
+        justify-content: center;
+        margin-bottom: 32px;
+      }
+      .tab {
+        background: none;
+        border: none;
+        color: var(--muted);
+        font-weight: 600;
+        cursor: pointer;
+        padding-bottom: 8px;
+        border-bottom: 2px solid transparent;
+      }
+      .tab.active {
+        color: var(--primary);
+        border-color: var(--primary);
+      }
+    </style>
+  </head>
+  <body class="auth-shell">
+    <div class="auth-card card">
+      <h1>{{ app_name }}</h1>
+      <p class="lede">Scale your extraction pipeline with multi-tenant security.</p>
+      
+      <div class="auth-tabs">
+        <button class="tab active" id="tab-login">Login</button>
+        <button class="tab" id="tab-register">Register (Admin)</button>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <div class="field">
+          <label>Email Address</label>
+          <input type="email" name="username" required placeholder="name@company.com" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" name="password" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="primary-btn">Sign In</button>
+      </form>
+
+      <form id="register-form" class="auth-form hidden">
+        <div class="field">
+          <label>Email Address</label>
+          <input type="email" name="email" required />
+        </div>
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" name="full_name" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" name="password" required />
+        </div>
+        <div class="field">
+          <label>Admin Access Token</label>
+          <input type="password" name="admin_token" required placeholder="Required for first admin" />
+        </div>
+        <button type="submit" class="primary-btn">Create Account</button>
+      </form>
+
+      <div id="status" class="status" style="margin-top: 24px;"></div>
+    </div>
+
+    <script>
+      const loginForm = document.getElementById("login-form");
+      const registerForm = document.getElementById("register-form");
+      const tabLogin = document.getElementById("tab-login");
+      const tabRegister = document.getElementById("tab-register");
+      const statusNode = document.getElementById("status");
+
+      function setStatus(msg, type) {
+        statusNode.textContent = msg;
+        statusNode.className = `status ${type}`;
+      }
+
+      tabLogin.onclick = () => {
+        loginForm.classList.remove("hidden");
+        registerForm.classList.add("hidden");
+        tabLogin.classList.add("active");
+        tabRegister.classList.remove("active");
+      };
+
+      tabRegister.onclick = () => {
+        loginForm.classList.add("hidden");
+        registerForm.classList.remove("hidden");
+        tabLogin.classList.remove("active");
+        tabRegister.classList.add("active");
+      };
+
+      loginForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const formData = new FormData(loginForm);
+        try {
+          const res = await fetch("/api/auth/login", { 
+            method: "POST", 
+            body: new URLSearchParams(formData) 
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Login failed");
+          
+          localStorage.setItem("invoice_ocr_token", data.access_token);
+          window.location.href = "/";
+        } catch (err) {
+          setStatus(err.message, "error");
+        }
+      };
+
+      registerForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const formData = new FormData(registerForm);
+        const adminToken = formData.get("admin_token");
+        const payload = {
+          email: formData.get("email"),
+          password: formData.get("password"),
+          full_name: formData.get("full_name")
+        };
+        
+        try {
+          const res = await fetch("/api/auth/register?admin_token=" + adminToken, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Registration failed");
+          
+          setStatus("Account created! Please login.", "success");
+          tabLogin.click();
+        } catch (err) {
+          setStatus(err.message, "error");
+        }
+      };
+
+      // Redirect if already logged in
+      if (localStorage.getItem("invoice_ocr_token")) {
+        window.location.href = "/";
+      }
+    </script>
+  </body>
+</html>

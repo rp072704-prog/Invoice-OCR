@@ -13,6 +13,15 @@ class Settings:
     max_upload_size_mb: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10"))
     enable_image_ocr: bool = os.getenv("ENABLE_IMAGE_OCR", "true").lower() == "true"
     tesseract_cmd: str | None = os.getenv("TESSERACT_CMD") or None
+    secret_key: str = os.getenv("SECRET_KEY", "7b9d6e4f3c2a1b0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f")
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24  # 24 hours
+    admin_token: str = os.getenv("ADMIN_TOKEN", "super-secret-admin-token")
+    storage_type: str = os.getenv("STORAGE_TYPE", "local")  # "local" or "s3"
+    aws_region: str = os.getenv("AWS_REGION", "us-east-1")
+    aws_access_key: str | None = os.getenv("AWS_ACCESS_KEY_ID")
+    aws_secret_key: str | None = os.getenv("AWS_SECRET_ACCESS_KEY")
+    s3_bucket: str | None = os.getenv("AWS_STORAGE_BUCKET_NAME")
 
     @property
     def max_upload_size_bytes(self) -> int:
