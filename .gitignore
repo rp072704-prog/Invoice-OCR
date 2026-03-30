@@ -8,3 +8,8 @@ __pycache__/
 data/uploads/*
 !data/uploads/.gitkeep
 data/invoices.db
+
+# Environment variables
+.env
+.env.local
+.env.*.local
