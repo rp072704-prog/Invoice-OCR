@@ -33,11 +33,11 @@ class InvoiceService:
         record = InvoiceRecord(
             id=uuid.uuid4().hex,
             owner_id=owner_id,
-            filename=upload.filename or saved_path.name,
+            filename=upload.filename or saved_path,
             content_type=upload.content_type or "application/octet-stream",
             created_at=datetime.now(timezone.utc),
             provider=extracted.source,
-            stored_name=saved_path.name,
+            stored_name=saved_path,
             invoice=invoice,
             raw_text=extracted.text,
             warnings=extracted.warnings,

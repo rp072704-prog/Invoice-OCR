@@ -30,22 +30,24 @@ class TextExtractor:
         if pytesseract and tesseract_cmd:
             pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
 
-    def extract(self, path: Path, content: bytes, content_type: str | None = None) -> OCRResult:
+    def extract(self, path: Path | str, content: bytes, content_type: str | None = None) -> OCRResult:
+        if isinstance(path, str):
+            path = Path(path)
         resolved_type = content_type or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         suffix = path.suffix.lower()
         if suffix == ".txt" or resolved_type == "text/plain":
             return OCRResult(text=content.decode("utf-8", errors="ignore"), source="plain-text")
         if suffix == ".pdf" or resolved_type == "application/pdf":
-            return self._extract_pdf(path)
+            return self._extract_pdf(content)
         if suffix in {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}:
             return self._extract_image(content)
         raise ValueError("Unsupported file type. Use PDF, TXT, or a common image format.")
 
-    def _extract_pdf(self, path: Path) -> OCRResult:
+    def _extract_pdf(self, content: bytes) -> OCRResult:
         if PdfReader is None:
             raise RuntimeError("PDF support is unavailable because pypdf is not installed.")
 
-        reader = PdfReader(str(path))
+        reader = PdfReader(io.BytesIO(content))
         pages = []
         warnings: list[str] = []
         for index, page in enumerate(reader.pages, start=1):

@@ -4,12 +4,10 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordRequestForm
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app.config import settings
 from app.models import InvoiceRecord, Token, UploadResponse, User, UserCreate, UserInDB
@@ -28,7 +26,6 @@ from app.services.storage import BaseStorage, FileStorage, S3Storage
 from app.services.text_extractor import TextExtractor
 
 BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_middleware(
@@ -38,7 +35,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 repository = InvoiceRepository(settings.database_path)
 
@@ -54,7 +50,6 @@ if settings.storage_type == "s3":
     )
 else:
     storage: BaseStorage = FileStorage(settings.upload_dir, settings.max_upload_size_bytes)
-    app.mount("/docs", StaticFiles(directory=str(settings.upload_dir)), name="docs")
 
 extractor = TextExtractor(
     enable_image_ocr=settings.enable_image_ocr,
@@ -106,18 +101,6 @@ async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]) -> T
         )
     access_token = create_access_token(data={"sub": user.id})
     return Token(access_token=access_token, token_type="bearer")
-
-
-# --- Page Routes ---
-
-@app.get("/", response_class=HTMLResponse)
-async def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request=request, name="index.html")
-
-
-@app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request=request, name="login.html")
 
 
 # --- Protected API Endpoints ---
@@ -185,6 +168,8 @@ async def parse_invoice(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Unexpected error: {str(exc)}") from exc
     return UploadResponse(record=record)
 
 

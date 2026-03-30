@@ -4,6 +4,18 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+# Load simple .env (if present) to populate os.environ BEFORE settings class is initialized
+_env_path = Path(__file__).resolve().parent.parent / ".env"
+if _env_path.exists():
+    for _line in _env_path.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#"):
+            continue
+        if "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
+
 
 @dataclass(slots=True)
 class Settings:
