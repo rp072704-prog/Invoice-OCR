@@ -1,0 +1,15 @@
+Northwind Studio
+Invoice # INV-2048
+Invoice Date: 12/03/2026
+Due Date: 26/03/2026
+
+Bill To
+Acme Retail Pvt Ltd
+14 Market Road
+Bengaluru
+
+Design Retainer        1        1200.00        1200.00
+Landing Page Build     1         850.00         850.00
+GST: 369.00
+Subtotal: 2050.00
+Total: 2419.00
