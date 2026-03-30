@@ -6,6 +6,18 @@ import {
   Trash2, Search, CheckCircle2, AlertCircle, Clock 
 } from 'lucide-react';
 
+const formatCurrency = (amount, currency = 'USD') => {
+  if (amount == null) return 'N/A';
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency || 'USD',
+    }).format(amount);
+  } catch (err) {
+    return `$${amount}`;
+  }
+};
+
 export default function Dashboard() {
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -179,11 +191,11 @@ export default function Dashboard() {
                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
                        <span style={{ fontWeight: 600 }}>{invoice.filename}</span>
                        <span className={`badge badge-success`}>
-                         {invoice.provider || 'completed'}
+                         {invoice.provider ? invoice.provider.toUpperCase() : 'COMPLETED'}
                        </span>
                      </div>
                      <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', gap: '1.5rem' }}>
-                       <span>Total: {invoice.invoice?.total != null ? `$${invoice.invoice.total}` : 'N/A'}</span>
+                       <span>Total: {formatCurrency(invoice.invoice?.total, invoice.invoice?.currency)}</span>
                        <span>Date: {invoice.invoice?.invoice_date || 'N/A'}</span>
                        <span>Vendor: {invoice.invoice?.vendor_name || 'N/A'}</span>
                      </div>
